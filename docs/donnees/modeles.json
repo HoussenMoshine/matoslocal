@@ -1,8 +1,8 @@
 {
  "meta": {
   "genere_le": "2026-12-12",
-  "nb_modeles": 87,
-  "nb_fichiers": 721,
+  "nb_modeles": 89,
+  "nb_fichiers": 723,
   "source": "Métadonnées publiques Hugging Face (pipeline/sources.json -> pipeline/genere_catalogue.py)",
   "note": "Les tailles sont celles des fichiers publiés, sauf 'taille_estimee': true (estimation d'après les paramètres, signalée dans l'interface)."
  },
@@ -475,6 +475,48 @@
      "taille_estimee": false,
      "depot": "Qwen/Qwen3-Embedding-4B",
      "url": "https://huggingface.co/Qwen/Qwen3-Embedding-4B"
+    }
+   ],
+   "fichiers_supplementaires": []
+  },
+  {
+   "id": "dreamshaper-8",
+   "nom": "DreamShaper 8 (SD 1.5)",
+   "auteur": "Lykos AI",
+   "famille": "Stable Diffusion",
+   "categorie": "image",
+   "pipeline_tag": "",
+   "parametres_totaux": 0.86,
+   "parametres_actifs": 0.86,
+   "contexte_max": null,
+   "capacites": [
+    "image"
+   ],
+   "licence": "non précisée",
+   "date_sortie": null,
+   "date_maj": null,
+   "popularite": {
+    "downloads": 0,
+    "likes": 0
+   },
+   "description": null,
+   "runtime": [
+    "ComfyUI",
+    "diffusers"
+   ],
+   "install": null,
+   "lien_hf": "https://huggingface.co/Lykos/dreamshaper-8",
+   "fichiers": [
+    {
+     "nom": "(estimé) poids complets",
+     "format": "Safetensors (estimé)",
+     "quantification": "BF16/FP16",
+     "bits_effectifs": 16.0,
+     "taille_octets": 1857600000,
+     "memoire_octets_estimee": 1857600000,
+     "taille_estimee": true,
+     "depot": "Lykos/dreamshaper-8",
+     "url": "https://huggingface.co/Lykos/dreamshaper-8"
     }
    ],
    "fichiers_supplementaires": []
@@ -8518,6 +8560,48 @@
      "taille_estimee": false,
      "depot": "Lightricks/LTX-Video",
      "url": "https://huggingface.co/Lightricks/LTX-Video"
+    }
+   ],
+   "fichiers_supplementaires": []
+  },
+  {
+   "id": "mochi-1-preview",
+   "nom": "Mochi 1 Preview",
+   "auteur": "Genmo",
+   "famille": "Mochi",
+   "categorie": "video",
+   "pipeline_tag": "",
+   "parametres_totaux": 10,
+   "parametres_actifs": 10,
+   "contexte_max": null,
+   "capacites": [
+    "video"
+   ],
+   "licence": "non précisée",
+   "date_sortie": null,
+   "date_maj": null,
+   "popularite": {
+    "downloads": 0,
+    "likes": 0
+   },
+   "description": null,
+   "runtime": [
+    "ComfyUI",
+    "diffusers"
+   ],
+   "install": null,
+   "lien_hf": "https://huggingface.co/genmo/mochi-1-preview",
+   "fichiers": [
+    {
+     "nom": "(estimé) poids complets",
+     "format": "Safetensors (estimé)",
+     "quantification": "BF16/FP16",
+     "bits_effectifs": 16.0,
+     "taille_octets": 21600000000,
+     "memoire_octets_estimee": 21600000000,
+     "taille_estimee": true,
+     "depot": "genmo/mochi-1-preview",
+     "url": "https://huggingface.co/genmo/mochi-1-preview"
     }
    ],
    "fichiers_supplementaires": []
