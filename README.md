@@ -55,7 +55,10 @@ Le catalogue (`docs/donnees/modeles.json`) est **généré**, jamais écrit à l
    HF_TOKEN=... python3 pipeline/genere_catalogue.py # token gratuit : quotas relevés
    ```
 
-3. Commitez le JSON généré : la page le lit tel quel.
+3. `python3 pipeline/decouverte.py` actualise la découverte automatique des modèles
+   récents/populares du Hub (par modalité, dédupliqués par modèle père) que le
+   générateur ajoute aux fiches curatées.
+4. Commitez les JSON générés : la page les lit tels quels.
 
 Un robot GitHub Actions (`.github/workflows/maj-catalogue.yml`) refait cette passe
 chaque lundi et commite le catalogue s’il a changé. Sans secret `HF_TOKEN`, les
@@ -99,7 +102,7 @@ matoslocal/
 │   ├── compatibilite.js   ← moteur de verdicts (pur, testable sous Node)
 │   ├── fonts/             ← Space Grotesk, Inter, JetBrains Mono (variables, auto-hébergées)
 │   └── donnees/
-│       ├── modeles.json   ← catalogue généré (89 modèles, 723 fichiers)
+│       ├── modeles.json   ← catalogue généré (1 216 modèles, 6 119 fichiers — fiches curatées + découverte automatique HF)
 │       └── gpu.json       ← table GPU curée (VRAM, bande passante)
 ├── pipeline/
 │   ├── sources.json       ← liste curatée des modèles suivis
