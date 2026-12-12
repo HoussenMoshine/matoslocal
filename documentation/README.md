@@ -64,6 +64,9 @@ La promesse honnête n'est donc pas « 100 % automatique et exact », mais :
 - **Public visé au-delà des RTX récentes** : les PC anciens en inférence CPU pure
   (8–16 Go de RAM) sont un public de premier plan, pas un cas limite.
 
+> **Reprise de travail (prochaines sessions)** : commencer par [`../HANDOFF.md`](../HANDOFF.md)
+> à la racine du dépôt — état publié, architecture, commandes, limites et backlog.
+
 ## Ordre de lecture conseillé
 
 `01` → `02` → `03` (le nerf du projet) → `06` (les calculs) → `08` (l'ordre de construction).

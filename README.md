@@ -10,6 +10,7 @@ choisir son GPU dans une liste.
 La réflexion qui a précédé le code est dans [`documentation/`](documentation/README.md),
 avec le journal d’implémentation dans
 [`documentation/10-implementation.md`](documentation/10-implementation.md).
+Reprise des prochaines sessions : [`HANDOFF.md`](HANDOFF.md).
 
 ## Voir le site en local
 
