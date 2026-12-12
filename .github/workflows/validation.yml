@@ -1,0 +1,26 @@
+name: Validation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests Python (pipeline, catalogue, sonde)
+        run: python3 -m unittest discover -s tests -v
+      - name: Syntaxe JS
+        run: |
+          node --check docs/app.js
+          node --check docs/compatibilite.js
+          node --check docs/detection.js
+      - name: Tests JS (moteur de compatibilité + détection GPU)
+        run: node tests/compat.test.js

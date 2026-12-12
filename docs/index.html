@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MatosLocal — Quelles IA locales tournent sur votre PC ?</title>
+<meta name="description" content="MatosLocal détecte (approximativement) votre configuration dans le navigateur, puis liste les IA locales compatibles : LLM, vision, embeddings, image, vidéo, parole, musique et 3D. Aucun envoi de données : tout est calculé chez vous.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/space-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="barre-statut" role="banner">
+  <div class="wrap barre-statut-in">
+    <span class="logo-mini">MATOSLOCAL<span class="led led-bien" aria-hidden="true"></span></span>
+    <span id="mini-stats" class="mini-stats" aria-live="polite">Diagnostic en cours…</span>
+    <nav class="mini-nav" aria-label="Aller à">
+      <a href="#machine">Machine</a>
+      <a href="#resultats">Résultats</a>
+      <a href="#calcul">Méthode</a>
+    </nav>
+  </div>
+</div>
+<header class="site">
+  <div class="wrap">
+    <p class="sur-titre">IA locale · diagnostic matériel</p>
+    <h1>Matos<span class="accent">Local</span></h1>
+    <p class="accroche">Quelles IA tournent sur <strong>votre</strong> machine&nbsp;? La page détecte ce qu’elle peut, corrige ce qu’elle doit — et calcule la compatibilité pour les LLM, mais aussi l’image, la vidéo, la parole, la musique et les embeddings.</p>
+    <p id="stats" class="stats" aria-live="polite">Chargement du catalogue…</p>
+    <div class="etiquettes" aria-hidden="true">
+      <span class="etiquette">SN ML-2026 · RACK-01</span>
+      <span class="etiquette"><span class="led led-bien"></span>PWR</span>
+      <span class="etiquette"><span class="led led-info"></span>NET</span>
+      <span class="etiquette"><span class="led led-limite clignote"></span>DISK</span>
+      <span class="etiquette">19″ · 3U · LOCAL</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <noscript>
+    <p class="alerte">Cette page calcule la compatibilité dans votre navigateur&nbsp;: activez JavaScript pour afficher les résultats. La logique reste simple et tout se passe sur votre machine.</p>
+  </noscript>
+
+  <div id="erreur-chargement" class="alerte" hidden>
+    <strong>Le catalogue n’a pas pu être chargé.</strong>
+    Si vous ouvrez cette page en <code>file://</code>, servez le dossier en local plutôt, par exemple&nbsp;:
+    <code>python3 -m http.server</code> depuis le dossier <code>docs/</code>, puis ouvrez <code>http://localhost:8000</code>.
+    Sur GitHub Pages, vérifiez que la publication se fait bien depuis le dossier <code>docs/</code>.
+  </div>
+
+  <section id="machine" aria-labelledby="titre-machine">
+    <h2 id="titre-machine"><span class="u">U1</span> Votre machine <span class="u-sous">détection + réglages</span></h2>
+    <p id="resume-detection" class="resume">Détection en cours…</p>
+    <ul id="confiance-liste" class="confiance-liste" aria-label="Origine des valeurs détectées"></ul>
+
+    <form id="profil-form" class="grille-profil">
+      <div class="champ">
+        <label for="mode-select"><span class="num">01</span>Mode mémoire</label>
+        <select id="mode-select">
+          <option value="auto">Automatique (détecté)</option>
+          <option value="gpu-dedie">GPU dédié (VRAM propre)</option>
+          <option value="cpu-seul">CPU seul (pas de GPU dédié)</option>
+          <option value="unifiee">Mémoire unifiée (Apple Silicon, APU)</option>
+        </select>
+      </div>
+      <div class="champ">
+        <label for="gpu-select"><span class="num">02</span>Carte graphique</label>
+        <select id="gpu-select"></select>
+        <div id="gpu-alternatives" class="alternatives" hidden></div>
+      </div>
+      <div class="champ">
+        <label for="ram-select"><span class="num">03</span>RAM totale</label>
+        <select id="ram-select">
+          <option value="4">4 Go</option>
+          <option value="6">6 Go</option>
+          <option value="8">8 Go</option>
+          <option value="12">12 Go</option>
+          <option value="16">16 Go</option>
+          <option value="20">20 Go</option>
+          <option value="24">24 Go</option>
+          <option value="32">32 Go</option>
+          <option value="48">48 Go</option>
+          <option value="64">64 Go</option>
+          <option value="96">96 Go</option>
+          <option value="128">128 Go</option>
+        </select>
+        <p class="aide">Chrome donne un ordre de grandeur arrondi&nbsp;; Firefox et Safari ne donnent rien — ce curseur reste corrigeable.</p>
+      </div>
+      <div class="champ">
+        <label for="vram-input"><span class="num">04</span>VRAM (Go), si autre GPU</label>
+        <input id="vram-input" type="number" min="0" max="512" step="0.5" inputmode="decimal" placeholder="Ex. 12">
+        <p class="aide">La VRAM n’est jamais lisible depuis le navigateur&nbsp;: elle vient de la fiche du GPU choisi, ou de votre saisie.</p>
+      </div>
+      <div class="champ">
+        <label for="bande-input"><span class="num">05</span>Bande passante GPU (Go/s, optionnel)</label>
+        <input id="bande-input" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Ex. 500">
+        <p class="aide">Elle sert à estimer les tok/s des LLM. Vide&nbsp;: valeur par défaut selon le mode.</p>
+      </div>
+      <div class="champ">
+        <label for="cores-input"><span class="num">06</span>Cœurs logiques du CPU</label>
+        <input id="cores-input" type="number" min="1" max="256" step="1" inputmode="numeric">
+      </div>
+      <div class="champ">
+        <label for="cpu-modele-input"><span class="num">07</span>Modèle du CPU (optionnel)</label>
+        <input id="cpu-modele-input" type="text" placeholder="Ex. Intel Core i5-12400">
+        <p class="aide">Jamais détectable par le navigateur — utile seulement pour votre propre rappel.</p>
+      </div>
+      <div class="champ">
+        <label for="espace-input"><span class="num">08</span>Espace disque libre (Go, optionnel)</label>
+        <input id="espace-input" type="number" min="0" step="1" inputmode="decimal" placeholder="Inconnu">
+        <details class="aide-details">
+          <summary>Où le lire ?</summary>
+          <p>Windows&nbsp;: Paramètres → Système → Stockage. macOS&nbsp;: menu Pomme → Réglages → Général → Stockage. Linux&nbsp;: <code>df -h</code> dans un terminal. Laissez vide si vous ne savez pas&nbsp;: le disque ne bloquera alors aucun verdict.</p>
+        </details>
+      </div>
+      <div class="champ">
+        <label for="contexte-select"><span class="num">09</span>Contexte visé (LLM)</label>
+        <select id="contexte-select">
+          <option value="2048">2k tokens</option>
+          <option value="4096" selected>4k tokens</option>
+          <option value="8192">8k tokens</option>
+          <option value="16384">16k tokens</option>
+          <option value="32768">32k tokens</option>
+          <option value="65536">64k tokens</option>
+          <option value="128000">128k tokens</option>
+        </select>
+        <p class="aide">Le cache KV grandit avec le contexte&nbsp;: c’est votre usage qui décide, pas la fiche du modèle.</p>
+      </div>
+    </form>
+
+    <div class="presets" aria-label="Profils prédéfinis">
+      <span>Profils types&nbsp;:</span>
+      <button type="button" class="preset" data-preset="dev">Petit PC CPU seul · 8 Go</button>
+      <button type="button" class="preset" data-preset="gaming8">Gaming · 8 Go VRAM</button>
+      <button type="button" class="preset" data-preset="gaming16">Gaming · 16 Go VRAM</button>
+      <button type="button" class="preset" data-preset="mac16">Mac · 16 Go unifiés</button>
+      <button type="button" class="preset" data-preset="station24">Station · 24 Go VRAM</button>
+    </div>
+
+    <div class="sonde">
+      <div id="zone-depot" class="zone-depot" tabindex="0">
+        <strong>Rapport de la sonde locale.</strong>
+        Glissez-déposez ici le <code>profil.json</code> produit par <code>sonde/sonde.py</code> (voir le dépôt du projet) pour un profil exact&nbsp;: CPU, RAM, VRAM, disque.
+      </div>
+      <div class="sonde-actions">
+        <label class="bouton-secondaire" for="sonde-file">Importer un profil JSON</label>
+        <input id="sonde-file" type="file" accept=".json,application/json" hidden>
+        <button type="button" id="exporter-btn" class="bouton-secondaire">Exporter mon profil</button>
+        <button type="button" id="lien-btn" class="bouton-secondaire">Copier un lien de ce profil</button>
+        <button type="button" id="reset-btn" class="bouton-secondaire">Redétecter</button>
+      </div>
+      <p id="message-profil" class="message-profil" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section id="resultats" aria-labelledby="titre-resultats">
+    <h2 id="titre-resultats"><span class="u">U2</span> IA compatibles avec cette machine <span class="u-sous">résultats par modèle</span></h2>
+    <div class="barre-outils">
+      <label class="recherche">Recherche
+        <input id="recherche-input" type="search" placeholder="Nom, auteur, famille, capacité…">
+      </label>
+      <label>Tri
+        <select id="tri-select">
+          <option value="machine">Pour ma machine (confort, puis qualité)</option>
+          <option value="popularite">Popularité (téléchargements)</option>
+          <option value="leger">Plus légers d’abord</option>
+          <option value="recent">Récemment mis à jour</option>
+          <option value="nom">Nom A→Z</option>
+        </select>
+      </label>
+      <label class="case">
+        <input id="que-bien-checkbox" type="checkbox"> « Tourne bien » seulement
+      </label>
+    </div>
+
+    <nav id="categories-nav" class="categories" aria-label="Filtrer par type d’IA"></nav>
+    <p id="compte-resultats" class="compte" aria-live="polite"></p>
+    <div id="liste-cartes" class="cartes"></div>
+    <p id="aucun-resultat" class="aucun" hidden>Aucun modèle ne correspond à ces filtres avec ce profil. Élargissez la recherche, décochez « Tourne bien seulement », ou augmentez la RAM/VRAM ci-dessus.</p>
+  </section>
+
+  <section id="calcul" aria-labelledby="titre-calcul">
+    <h2 id="titre-calcul"><span class="u">U3</span> Comment c’est calculé <span class="u-sous">méthode et limites</span></h2>
+    <div class="deux-colonnes">
+      <details open>
+        <summary>Les quatre budgets vérifiés</summary>
+        <p>Pour chaque fichier (quantification GGUF, jeu de poids safetensors…), la page compare&nbsp;:</p>
+        <ul>
+          <li><strong>Mémoire</strong>&nbsp;: taille du fichier + activation (cache KV pour les LLM, selon le contexte visé) + runtime, face à la VRAM utile (92 % de la VRAM déclarée) ou à la RAM disponible (RAM − réserve système).</li>
+          <li><strong>Disque</strong>&nbsp;: la taille réelle du fichier face à l’espace libre indiqué, si vous l’avez renseigné.</li>
+          <li><strong>Vitesse plausible</strong>&nbsp;: pour les LLM, bande passante mémoire ÷ paramètres actifs relus par token — affichée en fourchette de tok/s, jamais en chiffre sec. Pour les autres modalités, un jugement qualitatif (rapide / correcte / lente) selon le mode d’inférence.</li>
+        </ul>
+        <p>Verdicts&nbsp;: <strong>Tourne bien</strong>, <strong>Tourne</strong>, <strong>Limite</strong> (offload partiel ou lent — utilisable avec patience), <strong>Disque insuffisant</strong>, <strong>Ne tourne pas</strong>. La quantification affichée est la meilleure qui tient dans le budget&nbsp;; les autres variantes restent dépliables sur chaque carte.</p>
+      </details>
+      <details open>
+        <summary>Les limites, dites honnêtement</summary>
+        <ul>
+          <li>Un navigateur ne lit ni la VRAM, ni le modèle exact du CPU, ni l’espace disque&nbsp;: la détection pré-remplit (cœurs, RAM approximative sous Chrome, nom du GPU via WebGL), la table GPU curée fournit la VRAM, et tout est corrigeable.</li>
+          <li>« Tourne » veut dire <em>compatible en mémoire, sous réserve d’un runtime à jour</em> (Ollama, llama.cpp, ComfyUI, whisper.cpp…). Certains modèles exigent des instructions CPU ou un GPU récent&nbsp;: la fiche affiche le runtime recommandé.</li>
+          <li>Les tailles de fichiers sont celles mesurées sur leurs dépôts publics, sauf mention « estimée » (calculée depuis les paramètres quand le dépôt est inaccessible). Aucun poids n’est téléchargé par ce site.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="sources" aria-labelledby="titre-sources">
+    <h2 id="titre-sources">Sources et mises à jour du catalogue</h2>
+    <p>Catalogue généré le <span id="date-catalogue">—</span> à partir des métadonnées publiques de Hugging&nbsp;Face (fichiers, tailles, licences, popularité), selon une liste curatée versionnée dans le dépôt (<code>pipeline/sources.json</code>). Pour suivre un nouveau modèle&nbsp;: ajoutez une entrée, relancez <code>python3 pipeline/genere_catalogue.py</code> — ou laissez le robot hebdomadaire du dépôt s’en charger. Le détail est dans la <a href="https://github.com/HoussenMoshine/matoslocal">documentation du projet</a> (<code>documentation/04-sources-de-donnees-ia.md</code>).</p>
+    <p>Vie privée&nbsp;: la détection et les calculs se font intégralement dans votre navigateur. Votre profil matériel peut être conservé localement par ce navigateur (pour retrouver vos réglages) — il n’est jamais envoyé nulle part.</p>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p>MatosLocal — diagnostic de compatibilité pour IA locales. Les modèles restent chez leurs auteurs&nbsp;: ce site ne redistribue que des métadonnées et des liens.</p>
+    <p class="fin-rack" aria-hidden="true">■ FIN DE RACK · U3/3 · <span class="led led-bien"></span> SYSTÈME OK</p>
+  </div>
+</footer>
+
+<script src="detection.js"></script>
+<script src="compatibilite.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
