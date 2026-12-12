@@ -521,6 +521,22 @@ button:active, .bouton-secondaire:active { transform: translateY(1px); box-shado
 #sources p { color: var(--muted); max-width: 62rem; }
 #sources p strong, #sources a { color: var(--text); }
 
+#plus-btn { display: block; margin: 1.3rem auto 0; }
+#plus-btn[hidden] { display: none; }
+.zone-hf { margin-top: 2rem; }
+.titre-hf {
+  font-family: var(--police-titre);
+  font-weight: 600;
+  font-size: 1.15rem;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .6rem;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 1.2rem;
+}
+.zone-hf .cartes { margin-top: .8rem; }
+
 @media (max-width: 640px) {
   .mini-nav { display: none; }
   header.site > .wrap { padding: 1.3rem 1.1rem 1.1rem; }

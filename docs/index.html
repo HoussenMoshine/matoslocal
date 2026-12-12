@@ -177,7 +177,13 @@
     <nav id="categories-nav" class="categories" aria-label="Filtrer par type d’IA"></nav>
     <p id="compte-resultats" class="compte" aria-live="polite"></p>
     <div id="liste-cartes" class="cartes"></div>
+    <button type="button" id="plus-btn" hidden>Afficher plus de modèles</button>
     <p id="aucun-resultat" class="aucun" hidden>Aucun modèle ne correspond à ces filtres avec ce profil. Élargissez la recherche, décochez « Tourne bien seulement », ou augmentez la RAM/VRAM ci-dessus.</p>
+    <div id="zone-hf" class="zone-hf" hidden>
+      <h3 class="titre-hf">Aussi sur Hugging Face <span class="u-sous">recherche en direct — hors catalogue local</span></h3>
+      <p id="texte-hf" class="aide"></p>
+      <div id="liste-hf" class="cartes"></div>
+    </div>
   </section>
 
   <section id="calcul" aria-labelledby="titre-calcul">

@@ -1,7 +1,8 @@
 name: Mise à jour hebdomadaire du catalogue
 
 # Régénère docs/donnees/modeles.json depuis les métadonnées publiques
-# Hugging Face (pipeline/sources.json), valide, et commit si le catalogue a changé.
+# Hugging Face (pipeline/sources.json + pipeline/decouverte.py), valide,
+# et commit si le catalogue a changé.
 # Déclenchement manuel possible via l'onglet Actions ("Run workflow").
 # Secret optionnel : HF_TOKEN (token Hugging Face gratuit) relève les quotas
 # et peut débloquer certains dépôts gated. Sans lui, les fiches concernées
@@ -18,14 +19,16 @@ permissions:
 jobs:
   maj:
     runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Découverte des modèles récents/populares sur Hugging Face
+        run: python3 pipeline/decouverte.py
       - name: Régénérer le catalogue (métadonnées uniquement, aucun poids)
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python3 pipeline/genere_catalogue.py
       - name: Valider (tests)
         run: |
@@ -35,7 +38,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/donnees/modeles.json
+          git add docs/donnees/modeles.json pipeline/decouverte.json
           if git diff --cached --quiet; then
             echo "Catalogue inchangé."
           else

@@ -29,6 +29,7 @@
     meta: null,
     selectionGpu: "auto", // auto | cpu-seul | unifiee | libre | nom_court de la fiche
     filtreCat: "tous",
+    limiteAffichage: 120,
     alternativesGpu: [],
     gpuBrut: "",
   };
@@ -253,6 +254,7 @@
       badges += '<span class="pastille">' + echapper(cap) + "</span>";
     });
     if (f.taille_estimee) badges += '<span class="pastille estimee">taille estimée</span>';
+    if (m._hfDirect) badges += '<span class="pastille estimee">HF en direct</span>';
     if (m.contexte_max && Compat) badges += '<span class="pastille">contexte max ' + Math.round(m.contexte_max / 1000) + "k</span>";
 
     var raison = c.raisons && c.raisons.length ? c.raisons[0] : "";
@@ -305,8 +307,129 @@
       "</article>";
   }
 
-  function recalculer() {
+  /* ---------- Recherche Hugging Face en direct (filet pour les modèles hors catalogue) ---------- */
+  var TAGS_HF = {
+    "text-generation": "texte", "image-text-to-text": "vision",
+    "feature-extraction": "embeddings", "sentence-similarity": "embeddings",
+    "text-to-image": "image", "image-to-image": "image",
+    "text-to-video": "video", "image-to-video": "video",
+    "automatic-speech-recognition": "parole", "text-to-speech": "parole",
+    "text-to-audio": "musique", "audio-to-audio": "parole",
+    "text-to-3d": "3d", "image-to-3d": "3d",
+  };
+  var cacheHF = new Map();
+  var minuteurHF = null;
+  var controleurHF = null;
+
+  function parametresDepuisNomHF(nom) {
+    var m = String(nom).match(/(\d+(?:[.,]\d+)?)\s*B(?:\s*[-–—]\s*A?\s*(\d+(?:[.,]\d+)?)\s*B)?/i);
+    if (m) {
+      var totaux = parseFloat(m[1].replace(",", "."));
+      return { totaux: totaux, actifs: m[2] ? parseFloat(m[2].replace(",", ".")) : totaux };
+    }
+    var m2 = String(nom).match(/(\d+(?:[.,]\d+)?)\s*M(?:\b|-|$)/i);
+    if (m2) {
+      var enMilliards = parseFloat(m2[1].replace(",", ".")) / 1000;
+      return { totaux: enMilliards, actifs: enMilliards };
+    }
+    return { totaux: null, actifs: null };
+  }
+
+  function fichiersEstimesHF(categorie, params, repoId) {
+    if (!params) return [];
+    var url = "https://huggingface.co/" + repoId;
+    function fichier(nom, format, quant, bits, taille) {
+      return {
+        nom: nom, format: format, quantification: quant, bits_effectifs: bits,
+        taille_octets: Math.round(taille), memoire_octets_estimee: Math.round(taille),
+        taille_estimee: true, depot: repoId, url: url,
+      };
+    }
+    if (categorie === "texte" || categorie === "vision") {
+      return [["Q8_0", 8.5], ["Q5_K_M", 5.7], ["Q4_K_M", 4.8], ["Q3_K_M", 3.9]].map(function (q) {
+        return fichier("(estimé) " + q[0], "GGUF (estimé)", q[0], q[1], params * q[1] / 8 * 1.05 * 1e9);
+      });
+    }
+    var bits = categorie === "embeddings" ? 32 : 16;
+    return [fichier("(estimé) poids complets", "Safetensors (estimé)", bits === 32 ? "FP32" : "BF16/FP16", bits, params * bits / 8 * 1.08 * 1e9)];
+  }
+
+  function modeleDepuisHF(item) {
+    var categorie = TAGS_HF[item.pipeline_tag];
+    if (!categorie || !item.id) return null;
+    var nom = item.id.split("/").pop();
+    if (/lora/i.test(nom)) return null; // adaptateurs non autonomes
+    var params = parametresDepuisNomHF(nom);
+    var fichiers = fichiersEstimesHF(categorie, params.totaux, item.id);
+    if (!fichiers.length) return null;
+    var licence = "non précisée";
+    (item.tags || []).forEach(function (t) { if (String(t).indexOf("license:") === 0) licence = String(t).slice(8); });
+    var capacites = { "texte": ["chat"], "vision": ["chat", "vision"], "embeddings": ["embeddings"], "image": ["image"], "video": ["video"], "musique": ["musique"], "3d": ["3d"], "parole": [] }[categorie] || [];
+    if (item.pipeline_tag === "automatic-speech-recognition") capacites = ["transcription"];
+    if (item.pipeline_tag === "text-to-speech") capacites = ["synthese-vocale"];
+    var runtimes = { "texte": ["Ollama", "llama.cpp"], "vision": ["Ollama", "llama.cpp"], "embeddings": ["sentence-transformers"], "image": ["ComfyUI", "diffusers"], "video": ["ComfyUI", "diffusers"], "parole": ["whisper.cpp", "faster-whisper"], "musique": ["ComfyUI", "transformers"], "3d": ["ComfyUI"] }[categorie] || [];
+    return {
+      id: "hf-" + _slugHF(item.id), nom: nom, auteur: item.id.split("/")[0],
+      famille: (nom.match(/^([A-Za-z][A-Za-z0-9]{1,14})/) || [])[1] || "",
+      categorie: categorie, pipeline_tag: item.pipeline_tag,
+      parametres_totaux: params.totaux, parametres_actifs: params.actifs,
+      contexte_max: null, capacites: capacites, licence: licence,
+      date_maj: item.lastModified ? String(item.lastModified).slice(0, 10) : null,
+      popularite: { downloads: item.downloads || 0, likes: item.likes || 0 },
+      runtime: runtimes, install: null,
+      lien_hf: "https://huggingface.co/" + item.id,
+      fichiers: fichiers, fichiers_supplementaires: [],
+      _hfDirect: true, _repoId: item.id,
+    };
+  }
+
+  function _slugHF(repoId) {
+    return String(repoId).toLowerCase().replace(/\//g, "-").replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
+  function afficherResultatsHF(synthetiques) {
+    var zone = $("zone-hf");
+    var locaux = {};
+    etat.modeles.forEach(function (m) {
+      if (m.lien_hf) locaux[m.lien_hf.replace("https://huggingface.co/", "").toLowerCase()] = true;
+    });
+    var nouveaux = synthetiques.filter(function (m) { return !locaux[String(m._repoId).toLowerCase()]; });
+    var analyses = Compat.analyserCatalogue(nouveaux, etat.profil).filter(function (r) {
+      return etat.filtreCat === "tous" || r.modele.categorie === etat.filtreCat;
+    });
+    zone.hidden = false;
+    $("texte-hf").textContent = analyses.length
+      ? analyses.length + " modèle(s) Hugging Face hors catalogue local — fiches estimées d’après les paramètres du nom, vérifiez la page du modèle avant téléchargement."
+      : "Aucun modèle correspondant sur Hugging Face pour cette recherche.";
+    $("liste-hf").innerHTML = analyses.map(carteHtml).join("");
+  }
+
+  function rechercherHF(recherche) {
+    if (cacheHF.has(recherche)) { afficherResultatsHF(cacheHF.get(recherche)); return; }
+    $("zone-hf").hidden = false;
+    $("texte-hf").textContent = "Recherche sur Hugging Face…";
+    $("liste-hf").innerHTML = "";
+    if (controleurHF) controleurHF.abort();
+    controleurHF = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var options = controleurHF ? { signal: controleurHF.signal } : {};
+    fetch("https://huggingface.co/api/models?search=" + encodeURIComponent(recherche) + "&limit=30&sort=downloads&direction=-1", options)
+      .then(function (r) { if (!r.ok) throw new Error("HF " + r.status); return r.json(); })
+      .then(function (data) {
+        var synthetiques = (data || []).map(modeleDepuisHF).filter(Boolean);
+        cacheHF.set(recherche, synthetiques);
+        afficherResultatsHF(synthetiques);
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        $("zone-hf").hidden = false;
+        $("texte-hf").textContent = "Hugging Face injoignable pour cette recherche (hors ligne ?) — le catalogue local ci-dessus reste affichable.";
+        $("liste-hf").innerHTML = "";
+      });
+  }
+
+  function recalculer(conserverAffichage) {
     if (!etat.modeles.length) return;
+    if (!conserverAffichage) etat.limiteAffichage = 120;
     resoudreProfil();
     var tous = Compat.analyserCatalogue(etat.modeles, etat.profil);
     var compatibles = tous.filter(function (r) { return r.choix.score >= 3; }).length;
@@ -338,6 +461,10 @@
 
     var recherche = ($("recherche-input").value || "").toLowerCase().trim();
     var queBien = $("que-bien-checkbox").checked;
+    var correspondanceLocale = !recherche || tous.some(function (r) {
+      var hay = [r.modele.nom, r.modele.auteur, r.modele.famille, (r.modele.capacites || []).join(" "), r.modele.id].join(" ").toLowerCase();
+      return hay.indexOf(recherche) !== -1;
+    });
     var filtres = tous.filter(function (r) {
       if (etat.filtreCat !== "tous" && r.modele.categorie !== etat.filtreCat) return false;
       if (queBien && r.choix.verdict !== "tourne-bien") return false;
@@ -359,9 +486,19 @@
       return (b.modele.popularite.downloads || 0) - (a.modele.popularite.downloads || 0);
     });
 
-    $("compte-resultats").textContent = filtres.length + " modèle(s) affiché(s) sur " + tous.length + ".";
-    $("liste-cartes").innerHTML = filtres.map(carteHtml).join("");
+    var visibles = filtres.slice(0, etat.limiteAffichage);
+    $("compte-resultats").textContent = filtres.length + " modèle(s) affiché(s) sur " + tous.length + "." +
+      (visibles.length < filtres.length ? " Affichage des " + visibles.length + " premiers — bouton ci-dessous pour la suite." : "");
+    $("liste-cartes").innerHTML = visibles.map(carteHtml).join("");
+    $("plus-btn").hidden = visibles.length >= filtres.length;
     $("aucun-resultat").hidden = filtres.length > 0;
+    if (minuteurHF) { clearTimeout(minuteurHF); minuteurHF = null; }
+    if (recherche && !correspondanceLocale) {
+      minuteurHF = setTimeout(function () { rechercherHF(recherche); }, 600);
+    } else {
+      $("zone-hf").hidden = true;
+      if (controleurHF) controleurHF.abort();
+    }
     sauvegarder();
   }
 
@@ -476,6 +613,10 @@
     ["recherche-input", "tri-select", "que-bien-checkbox"].forEach(function (id) {
       $(id).addEventListener("input", recalculer);
       $(id).addEventListener("change", recalculer);
+    });
+    $("plus-btn").addEventListener("click", function () {
+      etat.limiteAffichage += 240;
+      recalculer(true);
     });
     $("liste-cartes").addEventListener("click", function (e) {
       var btn = e.target.closest("[data-copier]");

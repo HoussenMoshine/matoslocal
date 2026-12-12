@@ -57,6 +57,24 @@ class TestNormalisation(unittest.TestCase):
         retenus, _ = catalogue._selectionner_poids(faux)
         self.assertEqual(sum(f["taille_octets"] for f in retenus), 1_400_000_000)
 
+    def test_gguf_shardes_et_auxiliaires(self):
+        def sib(nom, go):
+            return {"rfilename": nom, "lfs": {"size": int(go * 1e9)}}
+
+        repo = {"siblings": [
+            sib("Modele-Q4_K_M-00001-of-00002.gguf", 10),
+            sib("Modele-Q4_K_M-00002-of-00002.gguf", 10),
+            sib("Modele-Q8_0.gguf", 30),
+            sib("dflash-Modele-Q4_K_M.gguf", 1),
+            sib("mmproj-Modele.gguf", 0.5),
+        ]}
+        variantes, supp = catalogue.variantes_gguf(repo, "a/b")
+        self.assertEqual(len(variantes), 2)
+        q4 = next(v for v in variantes if v["quantification"] == "Q4_K_M")
+        self.assertEqual(q4["taille_octets"], 20_500_000_000)  # 2 parties + mmproj
+        self.assertIn("2 parties", q4["nom"])
+        self.assertEqual(len(supp), 2)  # dflash + mmproj, pas des variantes
+
     def test_variante_estimee_llm(self):
         v = catalogue.variantes_estimees({"categorie": "texte", "parametres": 8, "repo": "x/y"})
         quants = {x["quantification"] for x in v}

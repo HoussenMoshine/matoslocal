@@ -233,36 +233,54 @@ def variante_depuis_safetensors(repo, depot_id, categorie, noms_inclus=None):
     }
 
 
+PREFIXES_AUXILIAIRES_GGUF = ("dflash-", "mtp-", "draft-", "eagle3-", "eagle-")
+
+
 def variantes_gguf(repo, depot_id):
     """Retourne (variantes, fichiers_supplementaires). mmproj est requis en
     plus du GGUF principal pour les modèles vision : sa taille est ajoutée
-    à chaque variante (téléchargement total) et détaillée à part."""
+    à chaque variante (téléchargement total) et détaillée à part.
+    Les GGUF shardés (-00001-of-00002…) sont regroupés en une seule variante
+    (somme des parties) ; les têtes auxiliaires (dflash/mtp/draft) sont
+    reléguées en supplémentaires, ce ne sont pas des modèles complets."""
     fichiers = fichiers_poids(repo)
-    principaux = []
+    groupes = {}  # nom de base (hors suffixe de shard) -> liste de fichiers
     supplementaires = []
+    taille_mmproj = 0
     for f in fichiers:
-        if "mmproj" in f["nom"].lower():
+        base = os.path.basename(f["nom"])
+        if "mmproj" in base.lower():
+            taille_mmproj += f["taille_octets"]
             supplementaires.append({
-                "nom": os.path.basename(f["nom"]),
+                "nom": base,
                 "taille_octets": f["taille_octets"],
                 "url": f"https://huggingface.co/{depot_id}/resolve/main/{f['nom']}",
             })
-        elif f["nom"].lower().endswith(".gguf"):
-            principaux.append(f)
-    taille_supp = sum(s["taille_octets"] for s in supplementaires)
+        elif base.lower().startswith(PREFIXES_AUXILIAIRES_GGUF):
+            supplementaires.append({
+                "nom": base,
+                "taille_octets": f["taille_octets"],
+                "url": f"https://huggingface.co/{depot_id}/resolve/main/{f['nom']}",
+            })
+        elif base.lower().endswith(".gguf"):
+            cle = re.sub(r"-\d+-of-\d+\.gguf$", ".gguf", base, flags=re.I)
+            groupes.setdefault(cle, []).append(f)
     variantes = []
-    for f in principaux:
-        quant = quantification_du_fichier(f["nom"]) or "GGUF"
+    for cle, parties in groupes.items():
+        parties.sort(key=lambda f: f["nom"])
+        total = sum(f["taille_octets"] for f in parties) + taille_mmproj
+        quant = quantification_du_fichier(cle) or "GGUF"
+        nom_affiche = cle if len(parties) == 1 else f"{cle} ({len(parties)} parties)"
         variantes.append({
-            "nom": os.path.basename(f["nom"]),
+            "nom": nom_affiche,
             "format": "GGUF",
             "quantification": quant,
             "bits_effectifs": bits_pour_quantification(quant),
-            "taille_octets": f["taille_octets"] + taille_supp,
-            "memoire_octets_estimee": f["taille_octets"] + taille_supp,
+            "taille_octets": total,
+            "memoire_octets_estimee": total,
             "taille_estimee": False,
             "depot": depot_id,
-            "url": f"https://huggingface.co/{depot_id}/resolve/main/{f['nom']}",
+            "url": f"https://huggingface.co/{depot_id}/resolve/main/{parties[0]['nom']}",
         })
     variantes.sort(key=lambda v: v["taille_octets"])
     return variantes, supplementaires
