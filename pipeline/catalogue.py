@@ -317,6 +317,25 @@ class FetchHF:
             return None
         return os.path.join(self.cache_dir, depot_id.replace("/", "__") + ".json")
 
+    def _requete(self, depot_id, envoyer_token):
+        url = f"https://huggingface.co/api/models/{depot_id}?blobs=true"
+        req = urllib.request.Request(url, headers={"User-Agent": "MatosLocal/1.0 (catalogue metadata)"})
+        if envoyer_token and self.token:
+            req.add_header("Authorization", f"Bearer {self.token}")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.load(resp), "ok"
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None, "404"
+            if e.code in (401, 403):
+                return None, "gated"
+            if e.code == 429:
+                return None, "rate-limit"
+            return None, f"http-{e.code}"
+        except Exception:
+            return None, "reseau"
+
     def repo(self, depot_id):
         cache = self._chemin_cache(depot_id)
         if cache and os.path.exists(cache):
@@ -327,25 +346,18 @@ class FetchHF:
                 pass
         if self.hors_ligne:
             return None, "hors-ligne"
-        url = f"https://huggingface.co/api/models/{depot_id}?blobs=true"
-        req = urllib.request.Request(url, headers={"User-Agent": "MatosLocal/1.0 (catalogue metadata)"})
-        if self.token:
-            req.add_header("Authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                data = json.load(resp)
-        except urllib.error.HTTPError as e:
-            if self.delai:
-                time.sleep(self.delai)
-            if e.code == 404:
-                return None, "404"
-            if e.code in (401, 403):
-                return None, "gated"
-            if e.code == 429:
-                return None, "rate-limit"
-            return None, f"http-{e.code}"
-        except Exception:
-            return None, "reseau"
+        data, statut = self._requete(depot_id, envoyer_token=True)
+        if statut == "404" and self.token:
+            # HF masque certains dépôts gated en 404 aux comptes non autorisés,
+            # alors qu'ils répondent 401 en anonyme : retenter sans token pour
+            # retrouver le vrai statut (gated -> repli estimé, pas suppression).
+            data2, statut2 = self._requete(depot_id, envoyer_token=False)
+            if statut2 != "404":
+                data, statut = data2, statut2
+        if self.delai:
+            time.sleep(self.delai)
+        if statut != "ok":
+            return None, statut
         if cache:
             try:
                 os.makedirs(os.path.dirname(cache), exist_ok=True)
@@ -353,8 +365,6 @@ class FetchHF:
                     json.dump(data, f)
             except OSError:
                 pass
-        if self.delai:
-            time.sleep(self.delai)
         return data, "ok"
 
 

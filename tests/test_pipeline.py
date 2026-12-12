@@ -66,6 +66,44 @@ class TestNormalisation(unittest.TestCase):
         self.assertTrue(q4["taille_estimee"])
 
 
+class TestFetchHFRetry(unittest.TestCase):
+    def _faux_fetch(self, reponses):
+        appels = []
+
+        class Faux(catalogue.FetchHF):
+            def _requete(self, depot_id, envoyer_token):
+                appels.append(envoyer_token)
+                return reponses.pop(0)
+
+        return Faux(cache_dir=None, token="jeton-test", delai=0), appels
+
+    def test_404_avec_token_retente_sans_token(self):
+        # Dépôt gated masqué en 404 avec token, 401 en anonyme -> "gated", pas suppression.
+        fetch, appels = self._faux_fetch([(None, "404"), (None, "gated")])
+        _, statut = fetch.repo("a/b")
+        self.assertEqual(statut, "gated")
+        self.assertEqual(appels, [True, False])
+
+    def test_404_avec_token_retente_sans_token_ok(self):
+        fetch, appels = self._faux_fetch([(None, "404"), ({"id": "a/b"}, "ok")])
+        data, statut = fetch.repo("a/b")
+        self.assertEqual(statut, "ok")
+        self.assertEqual(data, {"id": "a/b"})
+        self.assertEqual(appels, [True, False])
+
+    def test_404_reel_reste_404(self):
+        fetch, appels = self._faux_fetch([(None, "404"), (None, "404")])
+        _, statut = fetch.repo("a/b")
+        self.assertEqual(statut, "404")
+        self.assertEqual(appels, [True, False])
+
+    def test_succes_avec_token_pas_de_retry(self):
+        fetch, appels = self._faux_fetch([({"id": "a/b"}, "ok")])
+        _, statut = fetch.repo("a/b")
+        self.assertEqual(statut, "ok")
+        self.assertEqual(appels, [True])
+
+
 class TestCatalogueReel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
